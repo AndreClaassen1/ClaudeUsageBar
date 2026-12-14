@@ -10,7 +10,7 @@ A lightweight macOS menu bar app that displays your Claude.ai session and weekly
 - 🎨 **Color-Coded Menu Bar Icon**: Visual indication of usage levels (green/yellow/red)
 - 🔔 **Smart Notifications**: Alerts at 25%, 50%, 75%, and 90% usage thresholds
 - ⚡ **Auto-Refresh**: Updates every 5 minutes automatically
-- ⌨️ **Keyboard Shortcut**: Toggle popup with Cmd+U from anywhere
+- ⌨️ **Keyboard Shortcut**: Toggle popup with Ctrl+Option+Shift+U (⌃⌥⇧U) from anywhere
 - 🔒 **Privacy First**: All data stored locally on your Mac
 - 📊 **Pro Plan Support**: Shows weekly Sonnet usage for Pro subscribers
 - 🎯 **Menu Bar Only**: No Dock icon, stays out of your way
@@ -89,7 +89,7 @@ Access settings by clicking the gear icon in the popup:
 - Get notifications at 25%, 50%, 75%, 90% thresholds
 - Click "Test Notification" to verify it works
 
-### Keyboard Shortcut (Cmd+U)
+### Keyboard Shortcut (Ctrl+Option+Shift+U (⌃⌥⇧U))
 - Toggle popup from anywhere on your Mac
 - Requires Accessibility permission
 - Click "Enable Keyboard Shortcut" to grant permission
@@ -148,7 +148,7 @@ rm -rf build
 - Notifications work without permission prompts
 - Check macOS Focus mode isn't blocking them
 
-### Cmd+U shortcut not working
+### Ctrl+Option+Shift+U (⌃⌥⇧U) shortcut not working
 - Click "Enable Keyboard Shortcut" in Settings
 - Grant Accessibility permission in System Settings
 - Restart the app after granting permission
