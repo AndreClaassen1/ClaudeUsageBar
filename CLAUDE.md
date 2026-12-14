@@ -57,7 +57,7 @@ cd app
 and signs with a **hardened runtime** (`--options runtime`) + **timestamp** — both required
 for notarization. Override with the env var `SIGN_IDENTITY`. A stable identity (instead of
 ad-hoc) matters because otherwise the designated requirement changes on every build and
-macOS re-prompts for the **Accessibility permission** (Cmd+U hotkey via Carbon).
+macOS re-prompts for the **Accessibility permission** (Ctrl+Option+Shift+U (⌃⌥⇧U) hotkey via Carbon).
 
 Fallback chain in build.sh: Developer ID → self-signed identity `ClaudeUsageBar
 Self-Signed` (dedicated keychain, password `cub-local-signing`, via `setup_signing.sh`) →
@@ -83,7 +83,7 @@ Structure, top to bottom:
   discreet footer at the bottom of the popup.
 - **`AppDelegate`**: entry point. Manages the `NSStatusItem` (menu-bar icon), an
   **`NSPopover`** (the popup), the settings `NSWindow` (`settingsWindow`, opened via
-  `openSettingsWindow()`), and the three managers. Registers Cmd+U as a **Carbon
+  `openSettingsWindow()`), and the three managers. Registers Ctrl+Option+Shift+U (⌃⌥⇧U) as a **Carbon
   `EventHotKey`** (`RegisterEventHotKey`, not a CGEvent tap as in the global Swift rules —
   this project predates that convention). Polling timers: usage + status every 5 min,
   update feed every 3 h. The menu-bar icon is redrawn color-coded (`updateStatusIcon`).

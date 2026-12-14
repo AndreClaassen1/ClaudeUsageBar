@@ -310,7 +310,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             self.updateManager.fetch()
         }
 
-        // Set up Cmd+U keyboard shortcut
+        // Set up the global Ctrl+Option+Shift+U keyboard shortcut
         setupKeyboardShortcut()
     }
 
@@ -429,7 +429,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 let alert = NSAlert()
                 alert.messageText = Loc.s("Accessibility Permission Required", "Bedienungshilfen-Freigabe erforderlich")
-                alert.informativeText = Loc.s("ClaudeUsageBar needs Accessibility permission to use the Cmd+U keyboard shortcut.\n\nPlease enable it in:\nSystem Settings → Privacy & Security → Accessibility", "ClaudeUsageBar benötigt die Bedienungshilfen-Freigabe für das Tastenkürzel Cmd+U.\n\nBitte aktiviere sie unter:\nSystemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
+                alert.informativeText = Loc.s("ClaudeUsageBar needs Accessibility permission to use the ⌃⌥⇧U keyboard shortcut.\n\nPlease enable it in:\nSystem Settings → Privacy & Security → Accessibility", "ClaudeUsageBar benötigt die Bedienungshilfen-Freigabe für das Tastenkürzel ⌃⌥⇧U.\n\nBitte aktiviere sie unter:\nSystemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen")
                 alert.alertStyle = .informational
                 alert.addButton(withTitle: Loc.s("Open System Settings", "Systemeinstellungen öffnen"))
                 alert.addButton(withTitle: Loc.s("Skip for Now", "Vorerst überspringen"))
@@ -454,9 +454,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeyID.signature = 0x436C5542 // 'ClUB' as hex
         hotKeyID.id = 1
 
-        // Cmd+U key code
+        // Ctrl+Option+Shift+U: all of André's apps use ⌃⌥⇧ plus a letter for global shortcuts
+        // (registry: ~/Projects/swift/globale-kuerzel.md). Cmd+U blocked Underline in every other app.
         let keyCode: UInt32 = 32 // 'U' key
-        let modifiers: UInt32 = UInt32(cmdKey)
+        let modifiers: UInt32 = UInt32(controlKey | optionKey | shiftKey)
 
         // Create event spec for hotkey
         var eventType = EventTypeSpec()
@@ -485,7 +486,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
 
         if status == noErr {
-            NSLog("✅ Registered Cmd+U hotkey successfully")
+            NSLog("✅ Registered ⌃⌥⇧U hotkey successfully")
         } else {
             NSLog("❌ Failed to register hotkey, status: \(status)")
         }
@@ -495,7 +496,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if let hotKey = hotKeyRef {
             UnregisterEventHotKey(hotKey)
             hotKeyRef = nil
-            NSLog("🗑️ Unregistered Cmd+U hotkey")
+            NSLog("🗑️ Unregistered ⌃⌥⇧U hotkey")
         }
     }
 
@@ -531,8 +532,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if event.type == .rightMouseUp {
             // Right click - show menu
             let menu = NSMenu()
-            let toggleItem = NSMenuItem(title: Loc.s("Toggle Usage (⌘U)", "Nutzung anzeigen (⌘U)"), action: #selector(togglePopover), keyEquivalent: "u")
-            toggleItem.keyEquivalentModifierMask = .command
+            let toggleItem = NSMenuItem(title: Loc.s("Toggle Usage (⌃⌥⇧U)", "Nutzung anzeigen (⌃⌥⇧U)"), action: #selector(togglePopover), keyEquivalent: "u")
+            toggleItem.keyEquivalentModifierMask = [.control, .option, .shift]
             menu.addItem(toggleItem)
             menu.addItem(NSMenuItem.separator())
             menu.addItem(NSMenuItem(title: Loc.s("Quit ClaudeUsageBar", "ClaudeUsageBar beenden"), action: #selector(quitApp), keyEquivalent: "q"))
@@ -2076,11 +2077,11 @@ struct SettingsView: View {
         .frame(width: contentWidth, alignment: .leading)
     }
 
-    // Shortcut: global Cmd+U and the Accessibility permission
+    // Shortcut: global ⌃⌥⇧U and the Accessibility permission
     private var shortcutTab: some View {
         VStack(alignment: .leading, spacing: 12) {
             labeledToggle(
-                Loc.s("Keyboard Shortcut (⌘U)", "Tastenkürzel (⌘U)"),
+                Loc.s("Keyboard Shortcut (⌃⌥⇧U)", "Tastenkürzel (⌃⌥⇧U)"),
                 Loc.s("Toggle popup from anywhere. Disable if it conflicts with other apps.", "Popup von überall öffnen. Deaktivieren, falls es mit anderen Apps kollidiert."),
                 useSwitch: true,
                 isOn: Binding(

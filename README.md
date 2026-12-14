@@ -27,7 +27,7 @@ A lightweight, open-source macOS menu bar application that displays your Claude.
 - 🟢 **Real-time usage tracking** - Monitor session (5-hour) and weekly (7-day) limits
 - 🎨 **Color-coded menu bar icon** - Visual spark icon that changes color (green/yellow/red)
 - 🔔 **Smart notifications** - Alerts at 25%, 50%, 75%, 90% usage thresholds
-- ⌨️ **Keyboard shortcut** - Toggle popup with Cmd+U from anywhere
+- ⌨️ **Keyboard shortcut** - Toggle popup with Ctrl+Option+Shift+U (⌃⌥⇧U) from anywhere
 - ⚡ **Auto-refresh** - Updates every 5 minutes automatically
 - 🔒 **Privacy-first** - All data stored locally on your Mac
 - 📊 **Pro plan support** - Shows weekly Sonnet usage for Pro subscribers
