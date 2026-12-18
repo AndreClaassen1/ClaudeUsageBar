@@ -1,7 +1,7 @@
 {
-  "version": "1.4.3",
-  "title": "Update feed now comes from this fork",
-  "description": "The app now reads its update banners from the fork's own feed, so Download latest leads to the matching release.",
+  "version": "1.4.4",
+  "title": "Weekly pace works again",
+  "description": "Reset times without fractional seconds were not read, so the weekly bar fell back to fixed thresholds and turned red at 90% even late in the week. The pace marker and the green, yellow and red zones are back.",
   "buttons": [
     {
       "label": "Download latest",
