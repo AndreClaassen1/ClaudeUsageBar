@@ -77,6 +77,21 @@ struct UsageBar: View {
     }
 }
 
+/// ISO 8601 timestamps from claude.ai and the status page come with or without
+/// fractional seconds (Python drops ".000000" on whole seconds), so try both.
+enum ISODate {
+    private static let withFraction: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let plain = ISO8601DateFormatter()
+
+    static func parse(_ string: String) -> Date? {
+        withFraction.date(from: string) ?? plain.date(from: string)
+    }
+}
+
 /// Pace of the weekly quota: share of the quota used compared with the share of
 /// the 7-day window that has elapsed. Drives the traffic-light icon and the bar.
 struct WeekPace {
@@ -951,13 +966,7 @@ class UsageManager: ObservableObject {
         guard let obj = raw as? [String: Any],
               (obj["eligible"] as? Bool) == true,
               let grants = obj["grants"] as? [[String: Any]] else { return (0, nil) }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoNoFrac = ISO8601DateFormatter()
-        func date(_ v: Any?) -> Date? {
-            guard let s = v as? String else { return nil }
-            return iso.date(from: s) ?? isoNoFrac.date(from: s)
-        }
+        func date(_ v: Any?) -> Date? { (v as? String).flatMap(ISODate.parse) }
         var total = 0
         var earliestEnd: Date?
         for g in grants {
@@ -1034,9 +1043,7 @@ class UsageManager: ObservableObject {
                 self.extraLimitMinor = limit
                 self.creditCurrency = (json["currency"] as? String) ?? "USD"
                 if let resetStr = json["disabled_until"] as? String {
-                    let f = ISO8601DateFormatter()
-                    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                    self.extraResetsAt = f.date(from: resetStr) ?? ISO8601DateFormatter().date(from: resetStr)
+                    self.extraResetsAt = ISODate.parse(resetStr)
                 }
                 self.hasCreditUsage = spent > 0
                 NSLog("💳 Extra usage: \(spent)/\(limit) \(self.creditCurrency)")
@@ -1103,6 +1110,14 @@ class UsageManager: ObservableObject {
         }.resume()
     }
 
+    /// The window's `resets_at`, or nil when missing or unparseable (logged).
+    private static func resetDate(of window: [String: Any], _ label: String) -> Date? {
+        guard let string = window["resets_at"] as? String else { return nil }
+        let date = ISODate.parse(string)
+        if date == nil { NSLog("❌ Failed to parse \(label) reset time: \(string)") }
+        return date
+    }
+
     func parseUsageData(_ data: Data) {
         do {
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -1112,24 +1127,13 @@ class UsageManager: ObservableObject {
 
             NSLog("📊 Parsing usage data...")
 
-            let iso8601Formatter = ISO8601DateFormatter()
-            iso8601Formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
             // Parse the actual claude.ai response format
             if let fiveHour = json["five_hour"] as? [String: Any] {
                 if let sessionUtil = fiveHour["utilization"] as? Double {
                     sessionUsage = Int(sessionUtil)
                     sessionLimit = 100
                 }
-                if let resetsAtString = fiveHour["resets_at"] as? String {
-                    NSLog("🕐 Session resets_at string: \(resetsAtString)")
-                    if let resetsAt = iso8601Formatter.date(from: resetsAtString) {
-                        sessionResetsAt = resetsAt
-                        NSLog("✅ Parsed session reset time: \(resetsAt)")
-                    } else {
-                        NSLog("❌ Failed to parse session reset time")
-                    }
-                }
+                if let date = Self.resetDate(of: fiveHour, "session") { sessionResetsAt = date }
             }
 
             if let sevenDay = json["seven_day"] as? [String: Any] {
@@ -1137,15 +1141,7 @@ class UsageManager: ObservableObject {
                     weeklyUsage = Int(weeklyUtil)
                     weeklyLimit = 100
                 }
-                if let resetsAtString = sevenDay["resets_at"] as? String {
-                    NSLog("🕐 Weekly resets_at string: \(resetsAtString)")
-                    if let resetsAt = iso8601Formatter.date(from: resetsAtString) {
-                        weeklyResetsAt = resetsAt
-                        NSLog("✅ Parsed weekly reset time: \(resetsAt)")
-                    } else {
-                        NSLog("❌ Failed to parse weekly reset time")
-                    }
-                }
+                if let date = Self.resetDate(of: sevenDay, "weekly") { weeklyResetsAt = date }
             }
 
             // Check for seven_day_sonnet (Pro plan feature)
@@ -1155,15 +1151,7 @@ class UsageManager: ObservableObject {
                     weeklySonnetUsage = Int(sonnetUtil)
                     weeklySonnetLimit = 100
                 }
-                if let resetsAtString = sevenDaySonnet["resets_at"] as? String {
-                    NSLog("🕐 Weekly Sonnet resets_at string: \(resetsAtString)")
-                    if let resetsAt = iso8601Formatter.date(from: resetsAtString) {
-                        weeklySonnetResetsAt = resetsAt
-                        NSLog("✅ Parsed weekly Sonnet reset time: \(resetsAt)")
-                    } else {
-                        NSLog("❌ Failed to parse weekly Sonnet reset time")
-                    }
-                }
+                if let date = Self.resetDate(of: sevenDaySonnet, "weekly Sonnet") { weeklySonnetResetsAt = date }
             } else {
                 hasWeeklySonnet = false
             }
@@ -1188,15 +1176,7 @@ class UsageManager: ObservableObject {
                         weeklyFableUsage = Int(p)
                     }
                     weeklyFableLimit = 100
-                    if let resetsAtString = fable["resets_at"] as? String {
-                        NSLog("🕐 Weekly Fable resets_at string: \(resetsAtString)")
-                        if let resetsAt = iso8601Formatter.date(from: resetsAtString) {
-                            weeklyFableResetsAt = resetsAt
-                            NSLog("✅ Parsed weekly Fable reset time: \(resetsAt)")
-                        } else {
-                            NSLog("❌ Failed to parse weekly Fable reset time")
-                        }
-                    }
+                    if let date = Self.resetDate(of: fable, "weekly Fable") { weeklyFableResetsAt = date }
                 }
             }
 
@@ -1453,11 +1433,6 @@ class StatusManager: ObservableObject {
             return
         }
 
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoNoFrac = ISO8601DateFormatter()
-        isoNoFrac.formatOptions = [.withInternetDateTime]
-
         var parsedIncidents: [StatusIncident] = []
         if let raw = json["incidents"] as? [[String: Any]] {
             for inc in raw {
@@ -1468,7 +1443,7 @@ class StatusManager: ObservableObject {
                 let updates = inc["incident_updates"] as? [[String: Any]] ?? []
                 let latest = (updates.first?["body"] as? String) ?? ""
                 let dateStr = (updates.first?["created_at"] as? String) ?? (inc["updated_at"] as? String)
-                let updatedAt = dateStr.flatMap { iso.date(from: $0) ?? isoNoFrac.date(from: $0) }
+                let updatedAt = dateStr.flatMap(ISODate.parse)
                 let compIds = (inc["components"] as? [[String: Any]] ?? [])
                     .compactMap { $0["id"] as? String }
                 parsedIncidents.append(StatusIncident(
