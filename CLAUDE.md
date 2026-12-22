@@ -89,7 +89,7 @@ Structure, top to bottom:
   update feed every 3 h. The menu-bar icon is redrawn color-coded (`updateStatusIcon`).
 - **`UsageManager`**: the core. Fetches Claude.ai usage data via the **internal API
   endpoints** the claude.ai website itself uses. Auth is solely via the user-pasted
-  **session cookie** (in `UserDefaults`, key `claude_session_cookie`). The org ID is
+  **session cookie** (in the keychain, see `SessionCookieStore`). The org ID is
   derived dynamically from the cookie/endpoints (`fetchOrganizationId`), nothing is
   hardcoded. Other fetches: `fetchUsage`, `fetchFreeCredits`, `fetchExtraUsage`. Sends
   threshold notifications (25/50/75/90 %) via **`NSUserNotification`** (deprecated, but
