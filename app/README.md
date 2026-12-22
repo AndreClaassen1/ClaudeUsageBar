@@ -99,7 +99,7 @@ Access settings by clicking the gear icon in the popup:
 
 ## 🔒 Privacy & Security
 
-- ✅ **All data stays on your Mac** - stored in UserDefaults only
+- ✅ **All data stays on your Mac** - settings in UserDefaults, the session cookie in the keychain
 - ✅ **No analytics or tracking** - zero external services
 - ✅ **Session cookies stored locally** - never sent anywhere except claude.ai
 - ✅ **No hardcoded credentials** - org ID extracted dynamically from your cookie

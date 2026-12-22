@@ -3,6 +3,7 @@ import AppKit
 import WebKit
 import Carbon
 import ServiceManagement
+import Security
 
 extension Notification.Name {
     /// Posted when the popover opens; the usage view scrolls back to the top.
@@ -696,6 +697,65 @@ struct Main {
     }
 }
 
+// MARK: - Session cookie
+
+/// Keeps the claude.ai session cookie in the keychain. Versions up to 1.4.4 kept it in
+/// `UserDefaults`; `load()` moves it over once.
+struct SessionCookieStore {
+    static let defaultsKey = "claude_session_cookie"
+
+    // Both can be replaced to try the store without touching the real cookie.
+    var service = "com.claude.usagebar.session-cookie"
+    var defaults = UserDefaults.standard
+
+    private var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "claude.ai",
+        ]
+    }
+
+    func load() -> String? {
+        guard let old = defaults.string(forKey: Self.defaultsKey) else { return read() }
+        _ = save(old)
+        return old
+    }
+
+    /// Updates first and adds only when there is no entry, so a failure never loses the
+    /// stored cookie. The copy in the defaults goes only once the keychain returns the cookie.
+    func save(_ cookie: String) -> Bool {
+        let value = [kSecValueData as String: Data(cookie.utf8)]
+        var status = SecItemUpdate(query as CFDictionary, value as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query.merging(value) { $1 } as CFDictionary, nil)
+        }
+        if status != errSecSuccess { NSLog("ClaudeUsage: Keychain save failed: \(status)") }
+        guard status == errSecSuccess, read() == cookie else { return false }
+        defaults.removeObject(forKey: Self.defaultsKey)
+        return true
+    }
+
+    func delete() {
+        defaults.removeObject(forKey: Self.defaultsKey)
+        let status = SecItemDelete(query as CFDictionary)
+        if status != errSecSuccess && status != errSecItemNotFound {
+            NSLog("ClaudeUsage: Keychain delete failed: \(status)")
+        }
+    }
+
+    private func read() -> String? {
+        var query = query
+        query[kSecReturnData as String] = true
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status != errSecSuccess && status != errSecItemNotFound {
+            NSLog("ClaudeUsage: Keychain read failed: \(status)")
+        }
+        return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
+    }
+}
+
 class UsageManager: ObservableObject {
     @Published var sessionUsage: Int = 0
     @Published var sessionLimit: Int = 100
@@ -733,7 +793,8 @@ class UsageManager: ObservableObject {
     @Published var shortcutEnabled: Bool = true
 
     private var statusItem: NSStatusItem?
-    private var sessionCookie: String = ""
+    private let cookieStore = SessionCookieStore()
+    private(set) var sessionCookie: String = ""
     private weak var delegate: AppDelegate?
     private var lastNotifiedThreshold: Int = 0
 
@@ -750,9 +811,7 @@ class UsageManager: ObservableObject {
     }
 
     func loadSessionCookie() {
-        if let savedCookie = UserDefaults.standard.string(forKey: "claude_session_cookie") {
-            sessionCookie = savedCookie
-        }
+        sessionCookie = cookieStore.load() ?? ""
     }
 
     func loadSettings() {
@@ -821,19 +880,17 @@ class UsageManager: ObservableObject {
         }
     }
 
-    func saveSessionCookie(_ cookie: String) {
+    /// Returns false if the keychain refused; the cookie then lasts until the app quits.
+    func saveSessionCookie(_ cookie: String) -> Bool {
         NSLog("ClaudeUsage: Saving cookie, length: \(cookie.count)")
         sessionCookie = cookie
-        UserDefaults.standard.set(cookie, forKey: "claude_session_cookie")
-        UserDefaults.standard.synchronize()
-        NSLog("ClaudeUsage: Cookie saved successfully")
+        return cookieStore.save(cookie)
     }
 
     func clearSessionCookie() {
         NSLog("ClaudeUsage: Clearing cookie")
         sessionCookie = ""
-        UserDefaults.standard.removeObject(forKey: "claude_session_cookie")
-        UserDefaults.standard.synchronize()
+        cookieStore.delete()
 
         // Reset all data
         sessionUsage = 0
@@ -2143,8 +2200,8 @@ struct UsageView: View {
                 }
             }
             .onAppear {
-                if let savedCookie = UserDefaults.standard.string(forKey: "claude_session_cookie") {
-                    sessionCookieInput = String(savedCookie.prefix(20)) + "..."
+                if !usageManager.sessionCookie.isEmpty {
+                    sessionCookieInput = String(usageManager.sessionCookie.prefix(20)) + "..."
                 }
                 usageManager.updatePercentages()
             }
@@ -2657,9 +2714,11 @@ struct UsageView: View {
                                     if sessionCookieInput.isEmpty {
                                         usageManager.errorMessage = Loc.s("Cookie field is empty!", "Cookie-Feld ist leer!")
                                     } else {
-                                        usageManager.saveSessionCookie(sessionCookieInput)
+                                        let saved = usageManager.saveSessionCookie(sessionCookieInput)
                                         usageManager.fetchUsage()
-                                        usageManager.errorMessage = Loc.s("Cookie saved, fetching...", "Cookie gespeichert, lade…")
+                                        usageManager.errorMessage = saved
+                                            ? Loc.s("Cookie saved, fetching...", "Cookie gespeichert, lade…")
+                                            : Loc.s("The keychain did not keep the cookie, it lasts until you quit.", "Der Schlüsselbund hat das Cookie nicht behalten, es gilt bis zum Beenden.")
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
